@@ -1,0 +1,72 @@
+:root {
+    --map-height: 520px;
+    --brand-accent: #e85d04;
+}
+
+body {
+    background-color: #f8f9fa;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1;
+}
+
+.folium-iframe {
+    height: var(--map-height);
+    width: 100%;
+    border: 0;
+    border-radius: 0.5rem;
+    display: block;
+}
+
+.chart-wrap {
+    position: relative;
+    height: 340px;
+}
+
+.chart-wrap--pie {
+    max-width: 360px;
+    margin: 0 auto;
+}
+
+.navbar-brand,
+.btn-primary {
+    --bs-primary: var(--brand-accent);
+    --bs-primary-rgb: 232, 93, 4;
+}
+
+.btn-primary {
+    border: none;
+}
+
+.btn-primary:hover {
+    background-color: #d35400;
+}
+
+.card {
+    border-radius: 0.75rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--brand-accent);
+    box-shadow: 0 0 0 0.2rem rgba(232, 93, 4, 0.15);
+}
+
+.leaflet-popup-content {
+    margin: 0.6rem 0.8rem;
+    line-height: 1.4;
+}
+
+.popup-title {
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.popup-meta {
+    font-size: 0.875rem;
+    color: #6c757d;
+}

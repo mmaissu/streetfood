@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block title %}Карта — Стрит-фуд Алматы{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white border-0 pt-3 pb-0">
+                    <h1 class="h5 mb-1">Карта заведений</h1>
+                    <p class="text-muted small mb-0">
+                        Карта сгенерирована на сервере через Folium. Кликните по маркеру — откроется поп-ап.
+                    </p>
+                </div>
+                <div class="card-body p-2">
+                    <!-- Folium-карта подгружается с бэкенда и пересоздаётся после добавления точки -->
+                    <iframe
+                        id="folium-map"
+                        class="folium-iframe"
+                        src="{{ url_for('map_view') }}"
+                        title="Карта стрит-фуда в Алматы"
+                        loading="lazy"
+                    ></iframe>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white border-0 pt-3">
+                    <h2 class="h5 mb-0">Добавить заведение</h2>
+                </div>
+                <div class="card-body">
+                    <div id="form-alert" class="alert d-none" role="alert"></div>
+
+                    <div class="alert alert-light border small mb-3">
+                        <strong>Как указать координаты:</strong>
+                        <ol class="mb-0 ps-3 mt-2">
+                            <li>Откройте <a href="https://2gis.kz/almaty" target="_blank" rel="noopener">2GIS</a> или Google Maps.</li>
+                            <li>Найдите заведение и нажмите правой кнопкой по точке на карте.</li>
+                            <li>Скопируйте широту и долготу в поля ниже (например: 43.2389 и 76.8897).</li>
+                        </ol>
+                    </div>
+
+                    <form id="place-form" novalidate>
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Название</label>
+                            <input type="text" class="form-control" id="name" name="name" required
+                                   placeholder="Например, Burger Point">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="culinary_category" class="form-label">Категория</label>
+                            <select class="form-select" id="culinary_category" name="culinary_category" required>
+                                <option value="" disabled selected>Выберите категорию</option>
+                                {% for category in categories %}
+                                <option value="{{ category }}">{{ category }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="average_check" class="form-label">Средний чек (₸)</label>
+                            <input type="number" class="form-control" id="average_check" name="average_check"
+                                   min="0" step="50" required placeholder="1500">
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label for="latitude" class="form-label">Широта</label>
+                                <input type="number" class="form-control" id="latitude" name="latitude"
+                                       step="any" required placeholder="43.2389">
+                            </div>
+                            <div class="col-6">
+                                <label for="longitude" class="form-label">Долгота</label>
+                                <input type="number" class="form-control" id="longitude" name="longitude"
+                                       step="any" required placeholder="76.8897">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Описание</label>
+                            <textarea class="form-control" id="description" name="description" rows="2"
+                                      placeholder="Необязательно"></textarea>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-plus-circle me-1"></i>Добавить на карту
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Отправка формы в POST /api/places и перезагрузка страницы,
+    // чтобы Folium на сервере перегенерировал карту с новым маркером.
+    document.getElementById("place-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const alertBox = document.getElementById("form-alert");
+        alertBox.classList.add("d-none");
+
+        const payload = {
+            name: document.getElementById("name").value.trim(),
+            culinary_category: document.getElementById("culinary_category").value,
+            average_check: Number(document.getElementById("average_check").value),
+            latitude: Number(document.getElementById("latitude").value),
+            longitude: Number(document.getElementById("longitude").value),
+            description: document.getElementById("description").value.trim() || null,
+        };
+
+        try {
+            const response = await fetch("{{ url_for('create_place') }}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                alertBox.className = "alert alert-danger";
+                alertBox.textContent = data.error || "Ошибка при сохранении";
+                alertBox.classList.remove("d-none");
+                return;
+            }
+
+            window.location.reload();
+        } catch {
+            alertBox.className = "alert alert-danger";
+            alertBox.textContent = "Сервер недоступен. Проверьте подключение.";
+            alertBox.classList.remove("d-none");
+        }
+    });
+</script>
+{% endblock %}
