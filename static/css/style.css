@@ -1,72 +1,586 @@
+/* ══════════════════════════════════════════
+   2GIS-style layout: sidebar + fullscreen map
+   ══════════════════════════════════════════ */
+
 :root {
-    --map-height: 520px;
-    --brand-accent: #e85d04;
+    --sidebar-width: 390px;
+    --sidebar-toggle-size: 28px;
+
+    --white: #ffffff;
+    --bg: #f7f7f7;
+    --black: #1a1a1a;
+    --gray-700: #4a4a4a;
+    --gray-500: #8a8a8a;
+    --gray-400: #b0b0b0;
+    --gray-300: #d9d9d9;
+    --gray-200: #ebebeb;
+    --gray-100: #f5f5f5;
+
+    --border: #e8e8e8;
+    --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.06);
+    --shadow-toggle: 0 2px 8px rgba(0, 0, 0, 0.12);
+
+    --radius: 8px;
+    --radius-sm: 6px;
+    --font: "Inter", system-ui, -apple-system, sans-serif;
+
+    --transition-sidebar: 0.28s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-body {
-    background-color: #f8f9fa;
-    min-height: 100vh;
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body.app-body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+}
+
+body.app-body {
+    font-family: var(--font);
+    font-size: 14px;
+    color: var(--black);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ── Оболочка приложения ── */
+.app-shell {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    position: relative;
+    overflow: hidden;
+}
+
+/* ── Левая панель ── */
+.sidebar {
+    width: var(--sidebar-width);
+    min-width: var(--sidebar-width);
+    height: 100vh;
+    background: var(--white);
+    border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
+    z-index: 20;
+    transition: margin-left var(--transition-sidebar),
+                min-width var(--transition-sidebar),
+                width var(--transition-sidebar);
 }
 
-main {
+.app-shell.is-collapsed .sidebar {
+    margin-left: calc(-1 * var(--sidebar-width));
+    min-width: 0;
+    width: 0;
+}
+
+.sidebar__header {
+    flex-shrink: 0;
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.sidebar__logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: inherit;
+}
+
+.sidebar__logo:hover {
+    color: inherit;
+    opacity: 0.85;
+}
+
+.sidebar__logo-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    background: var(--black);
+    color: var(--white);
+    font-weight: 600;
+    font-size: 15px;
+    border-radius: var(--radius-sm);
+}
+
+.sidebar__title {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+}
+
+.sidebar__subtitle {
+    font-size: 12px;
+    color: var(--gray-500);
+    margin: 0;
+}
+
+/* Вкладки */
+.sidebar__tabs {
+    display: flex;
+    flex-shrink: 0;
+    padding: 0 12px;
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+    background: var(--white);
+}
+
+.sidebar__tab {
     flex: 1;
-}
-
-.folium-iframe {
-    height: var(--map-height);
-    width: 100%;
-    border: 0;
-    border-radius: 0.5rem;
+    padding: 11px 8px;
+    border: none;
+    background: transparent;
+    font-family: var(--font);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--gray-500);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color 0.15s, border-color 0.15s;
+    text-decoration: none;
+    text-align: center;
     display: block;
 }
 
-.chart-wrap {
-    position: relative;
-    height: 340px;
+.sidebar__tab:hover {
+    color: var(--black);
 }
 
-.chart-wrap--pie {
-    max-width: 360px;
-    margin: 0 auto;
+.sidebar__tab.is-active {
+    color: var(--black);
+    border-bottom-color: var(--black);
 }
 
-.navbar-brand,
-.btn-primary {
-    --bs-primary: var(--brand-accent);
-    --bs-primary-rgb: 232, 93, 4;
+/* Скролл внутри панели */
+.sidebar__scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 16px 20px 24px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--gray-300) transparent;
 }
 
-.btn-primary {
-    border: none;
+.sidebar__scroll::-webkit-scrollbar {
+    width: 5px;
 }
 
-.btn-primary:hover {
-    background-color: #d35400;
+.sidebar__scroll::-webkit-scrollbar-thumb {
+    background: var(--gray-300);
+    border-radius: 4px;
 }
 
-.card {
-    border-radius: 0.75rem;
+/* Панели вкладок */
+.tab-panel {
+    display: none;
 }
 
-.form-control:focus,
-.form-select:focus {
-    border-color: var(--brand-accent);
-    box-shadow: 0 0 0 0.2rem rgba(232, 93, 4, 0.15);
+.tab-panel.is-active {
+    display: block;
 }
 
-.leaflet-popup-content {
-    margin: 0.6rem 0.8rem;
-    line-height: 1.4;
+/* ── Форма ── */
+.place-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
 }
 
-.popup-title {
+.form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.form-field--row {
+    flex-direction: row;
+    gap: 10px;
+}
+
+.form-field__half {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.field-label {
+    font-size: 10px;
     font-weight: 600;
-    margin-bottom: 0.25rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gray-500);
 }
 
-.popup-meta {
-    font-size: 0.875rem;
-    color: #6c757d;
+.field-input {
+    width: 100%;
+    padding: 10px 12px;
+    font-family: var(--font);
+    font-size: 14px;
+    color: var(--black);
+    background: var(--white);
+    border: 1px solid var(--gray-300);
+    border-radius: var(--radius-sm);
+    outline: none;
+    transition: border-color 0.15s;
+}
+
+.field-input::placeholder {
+    color: var(--gray-400);
+}
+
+.field-input:focus {
+    border-color: var(--black);
+}
+
+.field-select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath fill='%238a8a8a' d='M4.5 6l3.5 3.5L11.5 6z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 32px;
+    cursor: pointer;
+}
+
+.field-textarea {
+    resize: vertical;
+    min-height: 72px;
+}
+
+.btn-submit {
+    width: 100%;
+    padding: 12px 16px;
+    margin-top: 4px;
+    font-family: var(--font);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--white);
+    background: var(--black);
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.btn-submit:hover {
+    background: var(--gray-700);
+}
+
+.sidebar-hint {
+    margin: 16px 0 0;
+    font-size: 12px;
+    color: var(--gray-500);
+    line-height: 1.5;
+}
+
+.sidebar-hint a {
+    color: var(--black);
+    font-weight: 500;
+}
+
+.sidebar-alert {
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    background: var(--gray-100);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--gray-700);
+}
+
+.sidebar-alert.d-none {
+    display: none;
+}
+
+/* ── Микро-карточки статистики ── */
+.stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.micro-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    box-shadow: var(--shadow-card);
+}
+
+.micro-card__label {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gray-500);
+    margin-bottom: 4px;
+}
+
+.micro-card__value {
+    display: block;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--black);
+    line-height: 1.1;
+}
+
+.micro-card__value--sm {
+    font-size: 15px;
+}
+
+.micro-card__hint {
+    display: block;
+    font-size: 11px;
+    color: var(--gray-400);
+    margin-top: 2px;
+}
+
+/* ── Блоки аналитики ── */
+.analytics-block {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px 16px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow-card);
+}
+
+.block-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gray-500);
+    margin: 0 0 12px;
+}
+
+.chart-wrap--sidebar {
+    position: relative;
+    height: 200px;
+}
+
+.chart-wrap--compact {
+    height: 180px;
+}
+
+.chart-wrap--doughnut {
+    height: 220px;
+}
+
+/* ── Топ-список (вкладка Рейтинг) ── */
+.top-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.top-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--gray-100);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+}
+
+.top-item__rank {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--black);
+    color: var(--white);
+    border-radius: 4px;
+}
+
+.top-item:nth-child(n+4) .top-item__rank {
+    background: var(--gray-300);
+    color: var(--gray-700);
+}
+
+.top-item__body {
+    flex: 1;
+    min-width: 0;
+}
+
+.top-item__name {
+    font-size: 13px;
+    font-weight: 500;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.top-item__meta {
+    font-size: 11px;
+    color: var(--gray-500);
+    margin: 2px 0 0;
+}
+
+.top-item__stats {
+    flex-shrink: 0;
+    text-align: right;
+}
+
+.top-item__rating {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.top-item__price {
+    display: block;
+    font-size: 11px;
+    color: var(--gray-500);
+    margin-top: 2px;
+}
+
+.top-item__route {
+    display: block;
+    margin-top: 6px;
+    padding: 4px 8px;
+    font-family: var(--font);
+    font-size: 10px;
+    font-weight: 500;
+    color: #2463EB;
+    background: transparent;
+    border: 1px solid #2463EB;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.top-item__route:hover {
+    background: #2463EB;
+    color: #fff;
+}
+
+/* ── Кнопка сворачивания ── */
+.sidebar-toggle {
+    position: absolute;
+    top: 50%;
+    left: var(--sidebar-width);
+    transform: translate(-50%, -50%);
+    z-index: 30;
+
+    width: var(--sidebar-toggle-size);
+    height: 48px;
+    padding: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    box-shadow: var(--shadow-toggle);
+    cursor: pointer;
+    color: var(--gray-700);
+    font-size: 14px;
+
+    transition: left var(--transition-sidebar), background 0.15s;
+}
+
+.sidebar-toggle:hover {
+    background: var(--gray-100);
+    color: var(--black);
+}
+
+.app-shell.is-collapsed .sidebar-toggle {
+    left: 0;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+/* ── Правая панель: карта ── */
+.map-panel {
+    flex: 1;
+    min-width: 0;
+    height: 100vh;
+    position: relative;
+    background: var(--gray-200);
+}
+
+.map-iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+}
+
+/* ── Утилиты ── */
+.text-muted {
+    color: var(--gray-500) !important;
+}
+
+.small {
+    font-size: 12px;
+}
+
+.text-center {
+    text-align: center;
+}
+
+.py-3 {
+    padding-top: 12px;
+    padding-bottom: 12px;
+}
+
+/* ── Адаптив: на узких экранах панель поверх карты ── */
+@media (max-width: 768px) {
+    :root {
+        --sidebar-width: 100vw;
+    }
+
+    .sidebar {
+        position: absolute;
+        left: 0;
+        top: 0;
+        box-shadow: 4px 0 24px rgba(0, 0, 0, 0.1);
+    }
+
+    .app-shell.is-collapsed .sidebar {
+        margin-left: -100vw;
+    }
+
+    .sidebar-toggle {
+        left: auto;
+        right: 12px;
+        top: 12px;
+        transform: none;
+        width: 40px;
+        height: 40px;
+        border-radius: var(--radius);
+    }
+
+    .app-shell:not(.is-collapsed) .sidebar-toggle {
+        left: calc(100vw - 52px);
+    }
+
+    .app-shell.is-collapsed .sidebar-toggle {
+        left: auto;
+        right: 12px;
+    }
 }

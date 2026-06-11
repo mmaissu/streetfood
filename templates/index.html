@@ -1,142 +1,177 @@
 {% extends "base.html" %}
 
-{% block title %}Карта — Стрит-фуд Алматы{% endblock %}
+{% block title %}
+{%- if active_tab == 'rating' -%}Рейтинг — Стрит-фуд Алматы
+{%- elif active_tab == 'analytics' -%}Аналитика — Стрит-фуд Алматы
+{%- else -%}Поесть — Стрит-фуд Алматы
+{%- endif -%}
+{% endblock %}
+{% block body_class %}app-body{% endblock %}
 
 {% block content %}
-<div class="container">
-    <div class="row g-4">
-        <div class="col-lg-8">
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-white border-0 pt-3 pb-0">
-                    <h1 class="h5 mb-1">Карта заведений</h1>
-                    <p class="text-muted small mb-0">
-                        Карта сгенерирована на сервере через Folium. Кликните по маркеру — откроется поп-ап.
-                    </p>
+<div class="app-shell" id="app-shell">
+    <!-- Левая панель -->
+    <aside class="sidebar" id="sidebar">
+        <header class="sidebar__header">
+            <a class="sidebar__logo" href="{{ page_urls.eat }}">
+                <span class="sidebar__logo-icon">2</span>
+                <div>
+                    <h1 class="sidebar__title">Стрит-фуд</h1>
+                    <p class="sidebar__subtitle">Алматы</p>
                 </div>
-                <div class="card-body p-2">
-                    <!-- Folium-карта подгружается с бэкенда и пересоздаётся после добавления точки -->
-                    <iframe
-                        id="folium-map"
-                        class="folium-iframe"
-                        src="{{ url_for('map_view') }}"
-                        title="Карта стрит-фуда в Алматы"
-                        loading="lazy"
-                    ></iframe>
-                </div>
-            </div>
-        </div>
+            </a>
+        </header>
 
-        <div class="col-lg-4">
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-white border-0 pt-3">
-                    <h2 class="h5 mb-0">Добавить заведение</h2>
-                </div>
-                <div class="card-body">
-                    <div id="form-alert" class="alert d-none" role="alert"></div>
+        <!-- Навигация по маршрутам -->
+        <nav class="sidebar__tabs" role="tablist">
+            <a class="sidebar__tab {% if active_tab == 'eat' %}is-active{% endif %}"
+               href="{{ page_urls.eat }}" role="tab">Поесть</a>
+            <a class="sidebar__tab {% if active_tab == 'rating' %}is-active{% endif %}"
+               href="{{ page_urls.rating }}" role="tab">Рейтинг</a>
+            <a class="sidebar__tab {% if active_tab == 'analytics' %}is-active{% endif %}"
+               href="{{ page_urls.analytics }}" role="tab">Аналитика</a>
+        </nav>
 
-                    <div class="alert alert-light border small mb-3">
-                        <strong>Как указать координаты:</strong>
-                        <ol class="mb-0 ps-3 mt-2">
-                            <li>Откройте <a href="https://2gis.kz/almaty" target="_blank" rel="noopener">2GIS</a> или Google Maps.</li>
-                            <li>Найдите заведение и нажмите правой кнопкой по точке на карте.</li>
-                            <li>Скопируйте широту и долготу в поля ниже (например: 43.2389 и 76.8897).</li>
-                        </ol>
+        <div class="sidebar__scroll">
+            <div id="analytics-alert" class="sidebar-alert d-none" role="alert"></div>
+
+            <!-- Вкладка: форма добавления -->
+            <section id="panel-eat" class="tab-panel {% if active_tab == 'eat' %}is-active{% endif %}" role="tabpanel">
+                <form id="place-form" class="place-form" novalidate>
+                    <div class="form-field">
+                        <label class="field-label" for="name">Название</label>
+                        <input type="text" class="field-input" id="name" name="name" required
+                               placeholder="Burger Point">
                     </div>
 
-                    <form id="place-form" novalidate>
-                        <div class="mb-3">
-                            <label for="name" class="form-label">Название</label>
-                            <input type="text" class="form-control" id="name" name="name" required
-                                   placeholder="Например, Burger Point">
-                        </div>
+                    <div class="form-field">
+                        <label class="field-label" for="culinary_category">Категория</label>
+                        <select class="field-input field-select" id="culinary_category" name="culinary_category" required>
+                            <option value="" disabled selected>Выберите</option>
+                            {% for category in categories %}
+                            <option value="{{ category }}">{{ category }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
 
-                        <div class="mb-3">
-                            <label for="culinary_category" class="form-label">Категория</label>
-                            <select class="form-select" id="culinary_category" name="culinary_category" required>
-                                <option value="" disabled selected>Выберите категорию</option>
-                                {% for category in categories %}
-                                <option value="{{ category }}">{{ category }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
+                    <div class="form-field">
+                        <label class="field-label" for="average_check">Средний чек (₸)</label>
+                        <input type="number" class="field-input" id="average_check" name="average_check"
+                               min="0" step="50" required placeholder="1500">
+                    </div>
 
-                        <div class="mb-3">
-                            <label for="average_check" class="form-label">Средний чек (₸)</label>
-                            <input type="number" class="form-control" id="average_check" name="average_check"
-                                   min="0" step="50" required placeholder="1500">
+                    <div class="form-field form-field--row">
+                        <div class="form-field__half">
+                            <label class="field-label" for="latitude">Широта</label>
+                            <input type="number" class="field-input" id="latitude" name="latitude"
+                                   step="any" required placeholder="43.2389">
                         </div>
-
-                        <div class="row g-2 mb-3">
-                            <div class="col-6">
-                                <label for="latitude" class="form-label">Широта</label>
-                                <input type="number" class="form-control" id="latitude" name="latitude"
-                                       step="any" required placeholder="43.2389">
-                            </div>
-                            <div class="col-6">
-                                <label for="longitude" class="form-label">Долгота</label>
-                                <input type="number" class="form-control" id="longitude" name="longitude"
-                                       step="any" required placeholder="76.8897">
-                            </div>
+                        <div class="form-field__half">
+                            <label class="field-label" for="longitude">Долгота</label>
+                            <input type="number" class="field-input" id="longitude" name="longitude"
+                                   step="any" required placeholder="76.8897">
                         </div>
+                    </div>
 
-                        <div class="mb-3">
-                            <label for="description" class="form-label">Описание</label>
-                            <textarea class="form-control" id="description" name="description" rows="2"
-                                      placeholder="Необязательно"></textarea>
-                        </div>
+                    <div class="form-field">
+                        <label class="field-label" for="description">Описание</label>
+                        <textarea class="field-input field-textarea" id="description" name="description"
+                                  rows="3" placeholder="Необязательно"></textarea>
+                    </div>
 
-                        <button type="submit" class="btn btn-primary w-100">
-                            <i class="bi bi-plus-circle me-1"></i>Добавить на карту
-                        </button>
-                    </form>
+                    <div id="form-alert" class="sidebar-alert d-none" role="alert"></div>
+
+                    <button type="submit" class="btn-submit">Добавить</button>
+                </form>
+
+                <p class="sidebar-hint">
+                    Координаты можно взять в
+                    <a href="https://2gis.kz/almaty" target="_blank" rel="noopener">2GIS</a>
+                    — кликните правой кнопкой по точке на карте.
+                </p>
+            </section>
+
+            <!-- Вкладка: рейтинг -->
+            <section id="panel-rating" class="tab-panel {% if active_tab == 'rating' %}is-active{% endif %}" role="tabpanel">
+                <div class="stats-row">
+                    <div class="micro-card">
+                        <span class="micro-card__label">Всего точек</span>
+                        <span class="micro-card__value" id="metric-total">—</span>
+                    </div>
+                    <div class="micro-card">
+                        <span class="micro-card__label">Топ район</span>
+                        <span class="micro-card__value micro-card__value--sm" id="metric-district">—</span>
+                        <span class="micro-card__hint" id="metric-district-hint"></span>
+                    </div>
                 </div>
-            </div>
+
+                <div class="analytics-block">
+                    <h3 class="block-title">Топ-5 мест</h3>
+                    <div class="top-list" id="top-places-list">
+                        <p class="text-muted small text-center py-3">Загрузка...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Вкладка: аналитика -->
+            <section id="panel-analytics" class="tab-panel {% if active_tab == 'analytics' %}is-active{% endif %}" role="tabpanel">
+                <div class="stats-row">
+                    <div class="micro-card">
+                        <span class="micro-card__label">Всего точек</span>
+                        <span class="micro-card__value" id="metric-total-2">—</span>
+                    </div>
+                    <div class="micro-card">
+                        <span class="micro-card__label">Топ район</span>
+                        <span class="micro-card__value micro-card__value--sm" id="metric-district-2">—</span>
+                    </div>
+                </div>
+
+                <div class="analytics-block">
+                    <h3 class="block-title">Средний чек по районам</h3>
+                    <div class="chart-wrap chart-wrap--sidebar">
+                        <canvas id="district-check-chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="analytics-block">
+                    <h3 class="block-title">Средний чек по категориям</h3>
+                    <div class="chart-wrap chart-wrap--sidebar chart-wrap--compact">
+                        <canvas id="category-check-chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="analytics-block">
+                    <h3 class="block-title">Типы заведений</h3>
+                    <div class="chart-wrap chart-wrap--sidebar chart-wrap--doughnut">
+                        <canvas id="category-share-chart"></canvas>
+                    </div>
+                </div>
+            </section>
         </div>
-    </div>
+    </aside>
+
+    <!-- Кнопка свернуть/развернуть панель -->
+    <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Свернуть панель">
+        <i class="bi bi-chevron-left" id="sidebar-toggle-icon"></i>
+    </button>
+
+    <!-- Правая панель: карта на весь экран -->
+    <main class="map-panel">
+        <iframe
+            id="folium-map"
+            class="map-iframe"
+            src="{{ url_for('map_view') }}"
+            title="Карта стрит-фуда в Алматы"
+        ></iframe>
+    </main>
 </div>
 {% endblock %}
 
 {% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
-    // Отправка формы в POST /api/places и перезагрузка страницы,
-    // чтобы Folium на сервере перегенерировал карту с новым маркером.
-    document.getElementById("place-form").addEventListener("submit", async (event) => {
-        event.preventDefault();
-
-        const alertBox = document.getElementById("form-alert");
-        alertBox.classList.add("d-none");
-
-        const payload = {
-            name: document.getElementById("name").value.trim(),
-            culinary_category: document.getElementById("culinary_category").value,
-            average_check: Number(document.getElementById("average_check").value),
-            latitude: Number(document.getElementById("latitude").value),
-            longitude: Number(document.getElementById("longitude").value),
-            description: document.getElementById("description").value.trim() || null,
-        };
-
-        try {
-            const response = await fetch("{{ url_for('create_place') }}", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                alertBox.className = "alert alert-danger";
-                alertBox.textContent = data.error || "Ошибка при сохранении";
-                alertBox.classList.remove("d-none");
-                return;
-            }
-
-            window.location.reload();
-        } catch {
-            alertBox.className = "alert alert-danger";
-            alertBox.textContent = "Сервер недоступен. Проверьте подключение.";
-            alertBox.classList.remove("d-none");
-        }
-    });
+    window.APP_ACTIVE_TAB = "{{ active_tab }}";
 </script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
 {% endblock %}

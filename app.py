@@ -1,7 +1,10 @@
-from flask import Flask, Response, jsonify, render_template, request
+import html as html_module
+
+from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
 from flask_cors import CORS
 import folium
 
+from analytics import build_analytics_payload
 from database import db_session
 from init_db import init_database
 
@@ -13,6 +16,13 @@ ALMATY_CENTER = [43.2389, 76.8897]
 MAP_ZOOM = 12
 
 CATEGORIES = ("Фастфуд", "Лагманная", "Кофейня", "Уличная еда", "Другое")
+
+# URL вкладок боковой панели
+PAGE_URLS = {
+    "eat": "/eat",
+    "rating": "/rating",
+    "analytics": "/analytics",
+}
 
 REQUIRED_FIELDS = (
     "name",
@@ -53,14 +63,23 @@ def format_price(value: float) -> str:
 
 
 def build_popup_html(place) -> str:
-    """HTML-содержимое всплывающего окна маркера Folium."""
-    description = place["description"] or "—"
+    """HTML поп-апа маркера с кнопкой построения маршрута."""
+    description = html_module.escape(place["description"] or "—")
+    name = html_module.escape(place["name"])
+    category = html_module.escape(place["culinary_category"])
+    lat = place["latitude"]
+    lng = place["longitude"]
+
     return f"""
-    <div style="font-family: sans-serif; min-width: 180px;">
-        <strong style="font-size: 15px;">{place['name']}</strong><br>
-        <span style="color: #6c757d;">Категория:</span> {place['culinary_category']}<br>
-        <span style="color: #6c757d;">Средний чек:</span> {format_price(place['average_check'])}<br>
-        <span style="color: #6c757d;">Описание:</span> {description}
+    <div class="place-popup">
+        <div class="place-popup__name">{name}</div>
+        <div class="place-popup__meta">{category}</div>
+        <div class="place-popup__price">{format_price(place['average_check'])}</div>
+        <div class="place-popup__desc">{description}</div>
+        <button type="button" class="route-btn"
+                data-lat="{lat}" data-lng="{lng}">
+            Проложить маршрут
+        </button>
     </div>
     """
 
@@ -84,7 +103,7 @@ def generate_folium_map_html() -> str:
                 max_width=300,
             ),
             tooltip=place["name"],
-            icon=folium.Icon(color="orange", icon="info-sign"),
+            icon=folium.Icon(color="black", icon="info-sign"),
         ).add_to(folium_map)
 
     # Если есть точки — подстроить границы карты под все маркеры
@@ -95,6 +114,43 @@ def generate_folium_map_html() -> str:
         )
 
     return folium_map.get_root().render()
+
+
+def inject_routing_into_map(map_html: str, routing_js_url: str) -> str:
+    """
+    Добавляет Leaflet Routing Machine и скрипт маршрутизации
+    в HTML-карту Folium (iframe /map).
+    """
+    head_assets = """
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    <style>
+        .place-popup { font-family: Inter, system-ui, sans-serif; min-width: 190px; line-height: 1.45; }
+        .place-popup__name { font-size: 14px; font-weight: 600; color: #111; margin-bottom: 4px; }
+        .place-popup__meta { font-size: 12px; color: #737373; margin-bottom: 2px; }
+        .place-popup__price { font-size: 12px; color: #111; margin-bottom: 6px; }
+        .place-popup__desc { font-size: 11px; color: #a3a3a3; margin-bottom: 10px; }
+        .route-btn {
+            width: 100%; padding: 8px 10px; border: none; border-radius: 6px;
+            background: #2463EB; color: #fff; font-size: 12px; font-weight: 500;
+            cursor: pointer; font-family: inherit;
+        }
+        .route-btn:hover { background: #1d4ed8; }
+        .leaflet-routing-container { display: none; }
+    </style>
+    """
+
+    body_assets = f"""
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+    <script src="{routing_js_url}"></script>
+    """
+
+    if "</head>" in map_html:
+        map_html = map_html.replace("</head>", head_assets + "</head>", 1)
+    if "</body>" in map_html:
+        map_html = map_html.replace("</body>", body_assets + "</body>", 1)
+
+    return map_html
 
 
 def validate_place_payload(data: dict) -> str | None:
@@ -122,23 +178,50 @@ def validate_place_payload(data: dict) -> str | None:
     return None
 
 
-@app.get("/")
+def render_app_page(active_tab: str):
+    """Общий шаблон приложения с активной вкладкой боковой панели."""
+    return render_template(
+        "index.html",
+        categories=CATEGORIES,
+        active_tab=active_tab,
+        page_urls=PAGE_URLS,
+    )
+
+
+@app.route("/")
 def index():
-    """Главная страница: iframe с картой Folium и форма добавления."""
-    return render_template("index.html", categories=CATEGORIES)
+    """Главная — перенаправление на вкладку «Поесть»."""
+    legacy_tab = request.args.get("tab")
+    if legacy_tab in PAGE_URLS:
+        return redirect(PAGE_URLS[legacy_tab])
+    return redirect(PAGE_URLS["eat"])
+
+
+@app.route("/eat")
+def eat_page():
+    """Вкладка «Поесть»: форма добавления заведения."""
+    return render_app_page("eat")
+
+
+@app.route("/rating")
+def rating_page():
+    """Вкладка «Рейтинг»: топ мест и микро-статистика."""
+    return render_app_page("rating")
+
+
+@app.route("/analytics")
+def analytics_page():
+    """Вкладка «Аналитика»: графики и агрегированные данные."""
+    return render_app_page("analytics")
 
 
 @app.get("/map")
 def map_view():
-    """Отдаёт сгенерированную Folium-карту для встраивания в iframe."""
+    """Folium-карта в iframe + Leaflet Routing Machine."""
     map_html = generate_folium_map_html()
+    routing_js_url = url_for("static", filename="js/map-routing.js")
+    map_html = inject_routing_into_map(map_html, routing_js_url)
     return Response(map_html, mimetype="text/html")
-
-
-@app.get("/analytics")
-def analytics_page():
-    """Страница аналитики (Chart.js + /api/analytics)."""
-    return render_template("analytics.html")
 
 
 @app.get("/api/places")
@@ -184,36 +267,8 @@ def create_place():
 
 @app.get("/api/analytics")
 def get_analytics():
-    """API: агрегированные данные для графиков Chart.js."""
-    with db_session() as conn:
-        by_category = conn.execute(
-            """
-            SELECT
-                culinary_category,
-                COUNT(*) AS places_count,
-                ROUND(AVG(average_check), 2) AS avg_check
-            FROM places
-            GROUP BY culinary_category
-            ORDER BY culinary_category
-            """
-        ).fetchall()
-
-    categories = [row["culinary_category"] for row in by_category]
-    places_count = [row["places_count"] for row in by_category]
-    average_check = [row["avg_check"] for row in by_category]
-
-    return jsonify(
-        {
-            "average_check_by_category": {
-                "categories": categories,
-                "values": average_check,
-            },
-            "places_count_by_category": {
-                "categories": categories,
-                "values": places_count,
-            },
-        }
-    )
+    """API: полный набор аналитики для Chart.js и таблиц на фронтенде."""
+    return jsonify(build_analytics_payload())
 
 
 if __name__ == "__main__":
